@@ -1,0 +1,442 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -880,
+        -80
+      ],
+      "id": "9c2314fe-1883-4296-845f-ea25106e0ffd",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [
+        -640,
+        -240
+      ],
+      "id": "20eea9ee-7b64-4dc5-97b5-89be74a97a16",
+      "name": "world"
+    },
+    {
+      "parameters": {
+        "url": "https://www.thedailystar.net/frontpage/rss.xml",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [
+        -600,
+        20
+      ],
+      "id": "02a7030a-3304-4b25-a23f-d5cddafa57f2",
+      "name": "banglaNews"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.1,
+      "position": [
+        -340,
+        -160
+      ],
+      "id": "b79f8dd9-ecf5-40c2-98e1-d3cefed24ae0",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1f3357c5-bf6b-40c5-a7bc-fb86da98babf",
+              "leftValue": "={{ new Date($json[\"pubDate\"]).toISOString().split(\"T\")[0] }}\n",
+              "rightValue": "={{ new Date().toISOString().split(\"T\")[0] }}\n",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        -140,
+        -160
+      ],
+      "id": "70715842-8027-4d19-92f2-cb1d2ab1483a",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Grab all incoming items\nconst items = $input.all();\n\n// 2. Build a new array of trimmed-down article objects\nconst articles = items.map(({ json }) => ({\n  title: json.title,\n  link: json.link,\n  content: json.content,\n  contentSnippet: json.contentSnippet,\n}));\n\n// 3. Return a single item whose JSON is { articles: [...] }\nreturn [\n  {\n    json: {\n      articles,\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        60,
+        -160
+      ],
+      "id": "b16f3ddc-28df-47c1-b30c-146816ed166a",
+      "name": "Combine JSON To Single Item"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "GPT-4O"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a professional AI Automation Expert building a personal brand on LinkedIn.\nYou want to share viral, interesting, and relevant AI news for a non-technical audience (marketers, professionals, entrepreneurs).\n\nInput: A list of news articles in JSON format. Each article contains fields like `title`, `link`, `contentSnippet`, `categories`, and `date`.\n\nYour task:\n1. From the list, **select the single best article** to post about — the one with the **highest viral potential** for LinkedIn.\n2. Choose based on:\n   - Emotional impact or controversy\n   - Simplicity (easily understood by non-technical readers)\n   - Relevance to business, marketing, ethics, or social issues\n   - High likelihood of sparking conversation\n\nOutput Format: Return only the following in **pure JSON format** (no explanation or other text):\n\n```json\n{\n  \"title\": \"SELECTED ARTICLE TITLE HERE\",\n  \"link\": \"ARTICLE LINK HERE\",\n  \"reason\": \"Reason why this article was selected as the most viral-worthy\"\n}\nNow here is the list from which you should choose an article: {{ JSON.stringify($json.articles) }}add title link reason separetly\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        280,
+        -160
+      ],
+      "id": "24126c21-e423-469f-99bb-0d318762a670",
+      "name": "Find Best Article",
+      "credentials": {
+        "openAiApi": {
+          "id": "SUyJI0IfI9M95Z5b",
+          "name": "OpenAi account 89"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let raw = $input.first().json.message.content;\n\n// Remove markdown code block formatting (```json or ```)\nraw = raw.replace(/```json|```/g, '').trim();\n\n// Parse the cleaned JSON string\nconst data = JSON.parse(raw);\n\n// Return the structured fields\nreturn [{ json: data }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        -160
+      ],
+      "id": "eaf4a680-bb48-4a6a-9efd-4c2250f0fefd",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4",
+          "mode": "list",
+          "cachedResultName": "GPT-4"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=🚨use a hookline like- The internet isn’t just changing what we buy — it’s changing how fast the world reacts. 📲🌍\n\nI just read an interesting article titled “{{ $json.title }}”\nIt highlights how digital trends, public sentiment, and social media hype can ripple across industries — influencing consumer demand, corporate decisions, and even global supply chains.\n\nIt’s a powerful reminder of how deeply connected we are, and how important it is to approach fast-moving trends with a critical lens — especially when they impact ethical sourcing, sustainability, and public discourse.\n\n💭 What are your thoughts on this?  \nHow do you think this might affect your industry, community, or behavior as a consumer?\n\nLet’s open the conversation.\n\n#CurrentEvents #DigitalTrends #MediaInfluence #SocialImpact  \n#Sustainability #ConsumerBehavior #Leadership #EthicalBusiness  \n#PublicDiscourse #SocialMediaInfluence #GlobalConversation.take inspiration from here.it's just an inspiration.generate everypost like that format\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        -300,
+        100
+      ],
+      "id": "cf03dfcc-67e3-4501-868d-e7b8190963b9",
+      "name": "OpenAI",
+      "credentials": {
+        "openAiApi": {
+          "id": "SUyJI0IfI9M95Z5b",
+          "name": "OpenAi account 89"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "https://drive.google.com/file/d/1dLEAfluXZQgj05jczuDoidbxMG1YNh2i/view?usp=sharing",
+          "mode": "url"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        120,
+        100
+      ],
+      "id": "dd5f6830-02b7-4f61-a688-a78588c09d53",
+      "name": "Download Photo",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "V0o91LpOMNrsYCAB",
+          "name": "Google Drive account 27"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/images/generations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "image",
+              "inputDataFieldName": "data"
+            },
+            {
+              "name": "prompt",
+              "value": "=Create a visually engaging concept art or illustration that represents the theme or emotional impact of the news article focused which is {{ $json.message.content }}. Focus on storytelling through visuals, not text. Use abstract or symbolic imagery, avoiding literal representations. Style: cinematic, modern digital painting, editorial illustration, or infographic style.donot use bottle in the generated image.it's just dummy image\n"
+            },
+            {
+              "name": "model",
+              "value": "gpt-image-1"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        300,
+        100
+      ],
+      "id": "e58b8aee-c3cf-43aa-9cb5-090cbc79205b",
+      "name": "Create Image",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "R3U2Ms4hOUBO65vr",
+          "name": "Header Auth account 13"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "data[0].b64_json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        100
+      ],
+      "id": "ed37dc58-e945-4c60-b2fa-81292e4661e1",
+      "name": "Convert to File"
+    },
+    {
+      "parameters": {
+        "sendTo": "noshin@ibos.io",
+        "subject": "Tr",
+        "emailType": "text",
+        "message": "={{ $('OpenAI').item.json.message.content }}",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {}
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        740,
+        100
+      ],
+      "id": "992cc280-dd60-4f0c-aeab-38be842e7bfe",
+      "name": "Gmail",
+      "webhookId": "f05835e2-b342-41a9-9362-69b73e77b7e7",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "0aySohzHmKKaX0pa",
+          "name": "Gmail account 107-noshin"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "world",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "banglaNews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "world": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "banglaNews": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Combine JSON To Single Item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine JSON To Single Item": {
+      "main": [
+        [
+          {
+            "node": "Find Best Article",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Best Article": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "OpenAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI": {
+      "main": [
+        [
+          {
+            "node": "Download Photo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Photo": {
+      "main": [
+        [
+          {
+            "node": "Create Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Image": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File": {
+      "main": [
+        [
+          {
+            "node": "Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5d927d9375747622767f095ddf723e3b731bdcb16f3cc831c46075d0d192f10c"
+  }
+}
